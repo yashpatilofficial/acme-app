@@ -1,0 +1,20 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gosec
+    - misspell
+    - revive
+    - unconvert
+  settings:
+    gosec:
+      excludes:
+        - G115 # int conversions on bounded values (partition/offset formatting)
+    revive:
+      rules:
+        - name: exported
+          disabled: true # everything lives under internal/; package docs explain intent
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [errcheck, gosec]
