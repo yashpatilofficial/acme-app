@@ -1,0 +1,42 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    uses: yashpatilofficial/acme-gha-workflows/.github/workflows/go-ci.yml@v1
+
+  # PRs: build both images for both architectures and scan them, but push nothing.
+  # main: push, sign and attest; acme-deployments picks up the new tags with its updater.
+  image-api:
+    needs: go
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: yashpatilofficial/acme-gha-workflows/.github/workflows/container-publish.yml@v1
+    with:
+      image: acme-api
+      build-args: SERVICE=acme-api
+      push: ${{ github.event_name == 'push' }}
+
+  image-worker:
+    needs: go
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: yashpatilofficial/acme-gha-workflows/.github/workflows/container-publish.yml@v1
+    with:
+      image: acme-worker
+      build-args: SERVICE=acme-worker
+      push: ${{ github.event_name == 'push' }}
