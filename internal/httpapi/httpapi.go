@@ -73,12 +73,13 @@ func (a *API) Router() http.Handler {
 	return r
 }
 
-// observe records RED metrics and adds the serving version header (visible during canaries).
+// observe records RED metrics and adds the serving version (visible during canaries) and request ID headers.
 func (a *API) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		ww.Header().Set("X-Acme-Version", a.version)
+		ww.Header().Set("X-Request-Id", middleware.GetReqID(r.Context()))
 		next.ServeHTTP(ww, r)
 
 		route := chi.RouteContext(r.Context()).RoutePattern()
@@ -115,14 +116,14 @@ func (a *API) createItem(w http.ResponseWriter, r *http.Request) {
 
 	it, err := a.items.CreateItem(r.Context(), req.Name, req.Quantity)
 	if err != nil {
-		a.log.Error("create item", "err", err)
+		a.log.Error("create item", "err", err, "request_id", middleware.GetReqID(r.Context()))
 		writeError(w, http.StatusInternalServerError, "could not store item")
 		return
 	}
 	// The row is committed; a publish failure is counted and alerted on rather than failing the request.
 	if err := a.pub.PublishItemCreated(r.Context(), it); err != nil {
 		a.publishF.Inc()
-		a.log.Error("publish item.created", "id", it.ID, "err", err)
+		a.log.Error("publish item.created", "id", it.ID, "err", err, "request_id", middleware.GetReqID(r.Context()))
 	}
 	writeJSON(w, http.StatusCreated, it)
 }
@@ -139,7 +140,7 @@ func (a *API) getItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		a.log.Error("get item", "id", id, "err", err)
+		a.log.Error("get item", "id", id, "err", err, "request_id", middleware.GetReqID(r.Context()))
 		writeError(w, http.StatusInternalServerError, "could not read item")
 		return
 	}
@@ -158,7 +159,7 @@ func (a *API) listItems(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := a.items.ListItems(r.Context(), limit)
 	if err != nil {
-		a.log.Error("list items", "err", err)
+		a.log.Error("list items", "err", err, "request_id", middleware.GetReqID(r.Context()))
 		writeError(w, http.StatusInternalServerError, "could not list items")
 		return
 	}

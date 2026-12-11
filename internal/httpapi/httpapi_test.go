@@ -84,6 +84,9 @@ func TestCreateItemStoresAndPublishes(t *testing.T) {
 	if rec.Header().Get("X-Acme-Version") != "v-test" {
 		t.Fatalf("missing version header")
 	}
+	if rec.Header().Get("X-Request-Id") == "" {
+		t.Fatalf("missing request ID header")
+	}
 	var got store.Item
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatal(err)
